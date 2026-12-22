@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cadastro do evento</title>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F3F5F9;color:#14213D;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:0 16px 120px}
+header{background:#14213D;color:#fff;padding:18px 16px 14px}
+header div{max-width:640px;margin:0 auto}
+h1{font-size:20px;margin:0}
+#passo{font-size:14px;color:#CBD5E8;margin-top:4px}
+.barra{height:6px;background:#33415F;border-radius:6px;margin-top:10px;overflow:hidden}
+.barra i{display:block;height:100%;background:#F2B705}
+h2{font-size:19px;margin:22px 0 4px}
+.ajuda{color:#55627C;font-size:14.5px;margin:0 0 10px}
+.cartao{background:#fff;border:1px solid #DDE3EE;border-radius:14px;padding:14px;margin:12px 0}
+label.campo{display:block;font-weight:600;margin:14px 0 6px}
+.cartao>label.campo:first-child{margin-top:0}
+input[type=text],input[type=date],textarea{width:100%;font:inherit;padding:12px;border:1px solid #A9B4C8;border-radius:10px;background:#fff;color:inherit}
+textarea{min-height:80px}
+:focus-visible{outline:3px solid #F2B705;outline-offset:2px}
+.fichas{display:flex;flex-wrap:wrap;gap:8px}
+.ficha{font:inherit;font-weight:600;min-height:46px;padding:10px 16px;border-radius:999px;border:1.5px solid #A9B4C8;background:#fff;color:#14213D;cursor:pointer}
+.ficha[aria-pressed=true]{background:#14213D;border-color:#14213D;color:#fff}
+.ficha[aria-pressed=true]::before{content:"✓ "}
+.mais{display:flex;gap:8px;margin-top:10px}
+.mais button{font:inherit;font-weight:600;padding:0 16px;border-radius:10px;border:0;background:#E3E9F4;color:#14213D}
+.duvida{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:15px}
+.duvida input{width:22px;height:22px}
+.grade{display:grid;gap:8px;align-items:center;margin-top:8px}
+.grade b{font-size:13.5px;text-align:center}
+.grade span{font-size:15px;overflow-wrap:anywhere}
+.grade input{width:100%;min-width:0;text-align:center;font:inherit;padding:10px 2px;border:1px solid #A9B4C8;border-radius:8px}
+.grade input.zero{background:#EEF1F6;color:#6B7690}
+.total{font-weight:700;margin-top:12px}
+.pend{background:#FFF6DA;border-color:#EBCB62}
+.pend ul{margin:6px 0 0;padding-left:20px}
+dl{margin:0}dt{font-size:13.5px;color:#55627C;margin-top:10px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.erro{color:#A61B1B;font-weight:600;margin:12px 0}
+.rodape{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #DDE3EE;padding:12px 16px}
+.rodape div{max-width:640px;margin:0 auto;display:flex;gap:10px}
+.b{font:inherit;font-weight:700;min-height:50px;border-radius:12px;border:0;padding:0 18px;cursor:pointer}
+.b1{background:#F2B705;color:#14213D;flex:1}
+.b2{background:#E3E9F4;color:#14213D}
+.b3{background:#14213D;color:#fff;width:100%;margin-top:10px}
+.bz{background:#136C3A;color:#fff;width:100%}
+.link{background:none;border:0;font:inherit;color:#55627C;text-decoration:underline;padding:14px 0}
+</style>
+</head>
+<body>
+<header><div><h1 id="titulo"></h1><div id="passo"></div><div class="barra"><i id="nivel"></i></div></div></header>
+<main id="tela"></main>
+<div class="rodape"><div id="botoes"></div></div>
+<script>
+// ===== MUDE AQUI =====
+const NOME_DA_FABRICA = "Cadastro do seu evento";
+const WHATSAPP = "5551982909662";   // só números, com 55 e DDD
+const EMAIL = "cambraiamoreira@gmail.com";
+const MODALIDADES = ["Futsal", "Vôlei", "Handebol", "Basquete"];
+const CATEGORIAS = ["Mirim", "Infantil", "Juvenil"];
+// =====================
+
+const NAIPES = ["Feminino", "Masculino", "Misto", "Não separa"];
+const METAL = ["Ouro", "Prata", "Bronze"];
+const CHAVE = "cadastro-evento";
+const PASSOS = ["Você e o evento", "O que será premiado", "Quantidades e tamanhos", "Conferir e enviar"];
+const novo = () => ({passo:0, pessoa:"", unidade:"", evento:"", data:"", semData:false, itens:["Troféus"],
+  mods:{}, extrasMod:[], cats:[], extrasCat:[], lugares:3, semLista:false, qtd:{}, medalhas:1, placa:{}, tam:{}, logo:"", obs:""});
+let S = novo();
+try { S = Object.assign(novo(), JSON.parse(localStorage.getItem(CHAVE) || "{}")); } catch (e) {}
+let erro = "";
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const guardar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {} };
+const lugares = () => Array.from({length:S.lugares}, (_, i) => i);
+const inteiro = v => Math.min(99999, Math.max(0, parseInt(v, 10) || 0));
+
+function linhas() {
+  const saida = [];
+  for (const m of [...MODALIDADES, ...S.extrasMod]) {
+    if (!S.mods[m]) continue;
+    if (!S.mods[m].length) saida.push(m);
+    for (const n of NAIPES) if (S.mods[m].includes(n)) saida.push(n === "Não separa" ? m : m + " " + n.toLowerCase());
+  }
+  return saida;
+}
+const cats = () => { const c = [...CATEGORIAS, ...S.extrasCat].filter(x => S.cats.includes(x)); return c.length ? c : ["Sem categoria"]; };
+const chave = (...p) => p.join("|");
+function valor(item, linha, cat, i) {
+  const v = S.qtd[chave(item, linha, cat, i)];
+  return v === undefined ? (item === "Medalhas" ? S.medalhas : 1) : v;
+}
+const placa = (item, i) => S.placa[chave(item, i)] || 0;
+function soma(item, i) {
+  let t = placa(item, i);
+  if (!S.semLista) for (const l of linhas()) for (const c of cats()) t += valor(item, l, c, i);
+  return t;
+}
+const total = item => lugares().reduce((t, i) => t + soma(item, i), 0);
+const dataBR = d => d.split("-").reverse().join("/");
+
+function pendencias() {
+  const p = [];
+  if (S.semData) p.push("Data do evento");
+  if (S.semLista) p.push("Modalidades e categorias");
+  else for (const m in S.mods) if (!S.mods[m].length) p.push(m + ": feminino, masculino ou misto");
+  for (const it of S.itens) {
+    const f = lugares().filter(i => soma(it, i) > 0 && !(S.tam[chave(it, i)] || "").trim());
+    if (f.length) p.push("Tamanho: " + it.toLowerCase() + " de " + f.map(i => (i + 1) + "º").join(", "));
+    if (!total(it)) p.push("Quantidade de " + it.toLowerCase());
+  }
+  if (S.logo === "Ainda não tenho") p.push("Logo ou imagem");
+  return p;
+}
+
+const ficha = (txt, on, acao) => `<button type="button" class="ficha" aria-pressed="${on}" data-a="${esc(acao)}" data-v="${esc(txt)}">${esc(txt)}</button>`;
+const campo = (id, rot, dica) => `<label class="campo" for="${id}">${rot}</label><input type="text" id="${id}" data-c="${id}" maxlength="120" value="${esc(S[id])}" placeholder="${dica}">`;
+const outra = (id, dica) => `<div class="mais"><input type="text" id="${id}" maxlength="40" placeholder="${dica}" aria-label="${dica}"><button type="button" data-a="${id}">Incluir</button></div>`;
+
+function tela0() {
+  return `<h2>Quem está pedindo?</h2><div class="cartao">
+  ${campo("pessoa", "Seu nome", "Ex.: Marcelo")}${campo("unidade", "SESC ou entidade", "Ex.: SESC Camaquã")}</div>
+  <h2>Qual é o evento?</h2><div class="cartao">
+  ${campo("evento", "Nome do evento", "Escreva como deve sair na arte")}
+  <label class="campo" for="data">Data do evento</label><input type="date" id="data" data-c="data" value="${esc(S.data)}" ${S.semData ? "disabled" : ""}>
+  <label class="duvida"><input type="checkbox" data-k="semData" ${S.semData ? "checked" : ""}>Ainda não sei a data</label></div>`;
+}
+function tela1() {
+  let h = `<h2>O que você precisa?</h2><div class="cartao"><div class="fichas">${["Troféus", "Medalhas"].map(x => ficha(x, S.itens.includes(x), "item")).join("")}</div></div>
+  <h2>Até que lugar será premiado?</h2><div class="cartao"><div class="fichas">${[1,2,3,4,5].map(n => ficha(n + "º", S.lugares === n, "lugar")).join("")}</div></div>`;
+  h += `<h2>Modalidades</h2><p class="ajuda">Toque nas que o evento vai ter.</p><div class="cartao">`;
+  if (!S.semLista) {
+    h += `<div class="fichas">${[...MODALIDADES, ...S.extrasMod].map(x => ficha(x, !!S.mods[x], "mod")).join("")}</div>${outra("maisMod", "Outra modalidade")}`;
+    for (const m of [...MODALIDADES, ...S.extrasMod]) if (S.mods[m])
+      h += `<label class="campo">${esc(m)} é:</label><div class="fichas">${NAIPES.map(n => ficha(n, S.mods[m].includes(n), "naipe:" + m)).join("")}</div>`;
+  }
+  h += `<label class="duvida"><input type="checkbox" data-k="semLista" ${S.semLista ? "checked" : ""}>Ainda não defini modalidades e categorias</label></div>`;
+  if (!S.semLista) h += `<h2>Categorias</h2><p class="ajuda">Se não houver, deixe sem marcar.</p><div class="cartao"><div class="fichas">${[...CATEGORIAS, ...S.extrasCat].map(x => ficha(x, S.cats.includes(x), "cat")).join("")}</div>${outra("maisCat", "Outra categoria")}</div>`;
+  return h;
+}
+function grade(cab, corpo) {
+  return `<div class="grade" style="grid-template-columns:minmax(84px,1.5fr) repeat(${S.lugares},minmax(0,1fr))"><b></b>${lugares().map(i => `<b>${i + 1}º</b>`).join("")}${corpo}</div>`;
+}
+const num = (k, v, rot) => `<input inputmode="numeric" data-q="${esc(k)}" value="${v}" class="${v ? "" : "zero"}" aria-label="${esc(rot)}">`;
+function tela2() {
+  let h = "";
+  for (const it of S.itens) {
+    h += `<h2>${it}</h2>`;
+    if (!S.semLista) {
+      h += `<p class="ajuda">Já preenchemos para você. Mude o que for diferente e ponha 0 no que não existir.</p>`;
+      if (it === "Medalhas") h += `<div class="cartao"><label class="campo" for="medalhas">Quantas medalhas para cada colocação?</label><input type="text" inputmode="numeric" id="medalhas" data-n="medalhas" value="${S.medalhas}"><p class="ajuda" style="margin:8px 0 0">Ex.: 12, se cada equipe tiver 12 atletas.</p></div>`;
+      for (const l of linhas()) h += `<div class="cartao"><strong>${esc(l)}</strong>${grade("", cats().map(c => `<span>${esc(c)}</span>` + lugares().map(i => num(chave("q", it, l, c, i), valor(it, l, c, i), `${it} ${l} ${c} ${i + 1}º lugar`)).join("")).join(""))}</div>`;
+    }
+    h += `<div class="cartao"><strong>${S.semLista ? "Quantidade" : "Só com a placa de colocação"}</strong><p class="ajuda" style="margin:4px 0 0">${S.semLista ? "Se já souber, informe o total de cada colocação." : "Sem modalidade nem categoria. Se não precisar, deixe 0."}</p>${grade("", `<span>Quantidade</span>` + lugares().map(i => num(chave("p", it, i), placa(it, i), `${it} só com placa ${i + 1}º lugar`)).join(""))}</div>`;
+    h += `<div class="cartao"><strong>Tamanho em centímetros</strong><p class="ajuda" style="margin:4px 0 0">Se não souber, deixe em branco.</p>${grade("", `<span>Tamanho</span>` + lugares().map(i => `<input inputmode="decimal" maxlength="6" data-t="${chave(it, i)}" value="${esc(S.tam[chave(it, i)] || "")}" placeholder="cm" aria-label="Tamanho ${it} ${i + 1}º lugar">`).join(""))}<div class="total" data-total="${it}"></div></div>`;
+  }
+  return h;
+}
+function textoTotal(it) { return `Total: ${total(it)} ${it.toLowerCase()} (${lugares().map(i => `${i + 1}º: ${soma(it, i)}`).join(", ")})`; }
+function tela3() {
+  const p = pendencias();
+  return `<h2>Logo ou imagem</h2><p class="ajuda">De preferência em CorelDRAW ou PDF. Mande na mesma conversa, junto com o pedido.</p>
+  <div class="cartao"><div class="fichas">${["Vou enviar na conversa", "Vocês já têm", "Ainda não tenho"].map(x => ficha(x, S.logo === x, "logo")).join("")}</div>
+  <label class="campo" for="obs">Observações (opcional)</label><textarea id="obs" data-c="obs" maxlength="600">${esc(S.obs)}</textarea></div>
+  <h2>Confira o pedido</h2><div class="cartao"><dl>
+  <dt>Origem</dt><dd>${esc(S.pessoa)} - ${esc(S.unidade)}</dd><dt>Evento</dt><dd>${esc(S.evento)}</dd>
+  <dt>Data</dt><dd>${S.semData ? "A definir" : dataBR(S.data)}</dd>
+  ${S.semLista ? "" : `<dt>Modalidades</dt><dd>${esc(linhas().join(", "))}</dd><dt>Categorias</dt><dd>${esc(cats().join(", "))}</dd>`}
+  ${S.itens.map(it => `<dt>${it}</dt><dd>${textoTotal(it)}</dd>`).join("")}</dl></div>
+  ${p.length ? `<div class="cartao pend"><strong>Ficou pendente</strong><ul>${p.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="ajuda" style="margin:8px 0 0">Você pode enviar assim mesmo e completar depois.</p></div>` : ""}
+  <h2>Como quer enviar?</h2><p class="ajuda" id="como"></p>
+  <button class="b bz" data-a="zap">Enviar pelo WhatsApp</button><button class="b b3" data-a="email">Enviar por e-mail</button>
+  <button class="b b2" style="width:100%;margin-top:10px" data-a="baixar">Só baixar o PDF</button>
+  <button class="link" data-a="limpar">Apagar tudo e começar outro pedido</button>`;
+}
+function desenhar(topo) {
+  $("titulo").textContent = NOME_DA_FABRICA;
+  $("passo").textContent = `Passo ${S.passo + 1} de 4: ${PASSOS[S.passo]}`;
+  $("nivel").style.width = (S.passo + 1) * 25 + "%";
+  $("tela").innerHTML = [tela0, tela1, tela2, tela3][S.passo]() + (erro ? `<p class="erro" role="alert">${esc(erro)}</p>` : "");
+  $("botoes").innerHTML = (S.passo ? `<button class="b b2" data-a="voltar">Voltar</button>` : "") + (S.passo < 3 ? `<button class="b b1" data-a="seguir">Continuar</button>` : "");
+  totais();
+  if ($("como")) $("como").textContent = podeCompartilhar() ? "Vai abrir a lista do celular. Escolha o aplicativo e depois a nossa conversa." : "O PDF será baixado. Depois é só anexar na conversa ou no e-mail que vai abrir.";
+  if (topo) scrollTo(0, 0);
+  if (erro) document.querySelector(".erro").scrollIntoView({block:"center"});
+  guardar();
+}
+function totais() { document.querySelectorAll("[data-total]").forEach(e => e.textContent = textoTotal(e.dataset.total)); }
+
+function conferir() {
+  if (S.passo === 0) {
+    if (!S.pessoa.trim()) return "Falta o seu nome.";
+    if (!S.unidade.trim()) return "Falta o SESC ou entidade.";
+    if (!S.evento.trim()) return "Falta o nome do evento.";
+    if (!S.data && !S.semData) return "Informe a data ou marque que ainda não sabe.";
+  }
+  if (S.passo === 1) {
+    if (!S.itens.length) return "Escolha troféus, medalhas ou os dois.";
+    if (!S.semLista && !Object.keys(S.mods).length) return "Escolha as modalidades ou marque que ainda não definiu.";
+  }
+  return "";
+}
+const alternar = (lista, v) => lista.includes(v) ? lista.filter(x => x !== v) : [...lista, v];
+function incluir(id, fixas, extras, marcar) {
+  const v = $(id).value.trim().replace(/\|/g, "/");
+  if (!v) return;
+  const igual = [...fixas, ...extras].find(x => x.toLowerCase() === v.toLowerCase());
+  if (!igual) extras.push(v);
+  marcar(igual || v);
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a, v = b.dataset.v; let topo = false; erro = "";
+  if (a === "seguir") { erro = conferir(); if (!erro) { S.passo++; topo = true; } }
+  else if (a === "voltar") { S.passo--; topo = true; }
+  else if (a === "item") S.itens = ["Troféus", "Medalhas"].filter(x => alternar(S.itens, v).includes(x));
+  else if (a === "lugar") S.lugares = parseInt(v, 10);
+  else if (a === "mod") { if (S.mods[v]) delete S.mods[v]; else S.mods[v] = []; }
+  else if (a.startsWith("naipe:")) { const m = a.slice(6); S.mods[m] = v === "Não separa" ? (S.mods[m].includes(v) ? [] : [v]) : alternar(S.mods[m].filter(x => x !== "Não separa"), v); }
+  else if (a === "cat") S.cats = alternar(S.cats, v);
+  else if (a === "maisMod") incluir(a, MODALIDADES, S.extrasMod, x => { S.mods[x] = S.mods[x] || []; });
+  else if (a === "maisCat") incluir(a, CATEGORIAS, S.extrasCat, x => { if (!S.cats.includes(x)) S.cats.push(x); });
+  else if (a === "logo") S.logo = v;
+  else if (a === "limpar") { if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Toque de novo para confirmar"; return; } S = novo(); topo = true; }
+  else if (["zap", "email", "baixar"].includes(a)) { enviar(a); return; }
+  desenhar(topo);
+});
+document.addEventListener("input", e => {
+  const d = e.target.dataset;
+  if (d.c) S[d.c] = e.target.value;
+  if (d.t) S.tam[d.t] = e.target.value;
+  if (d.n) S[d.n] = inteiro(e.target.value);
+  if (d.q) {
+    const n = inteiro(e.target.value), k = d.q.slice(2);
+    (d.q[0] === "q" ? S.qtd : S.placa)[k] = n;
+    e.target.classList.toggle("zero", !n);
+  }
+  totais(); guardar();
+});
+document.addEventListener("change", e => {
+  const d = e.target.dataset;
+  if (d.k) { S[d.k] = e.target.checked; if (d.k === "semData" && S.semData) S.data = ""; erro = ""; desenhar(); }
+  if (d.n) desenhar();
+  if (d.q) e.target.value = inteiro(e.target.value);
+});
+document.addEventListener("focusin", e => { if (e.target.dataset.q) e.target.select(); });
+
+// ===== PDF =====
+const limpo = t => String(t).replace(/[^\n\x20-\x7E\xA0-\xFF]/g, "");
+function montarPDF() {
+  const doc = new window.jspdf.jsPDF(), azul = [20, 33, 61], cinza = [227, 233, 244];
+  const base = {theme:"grid", styles:{fontSize:9, cellPadding:1.8, lineColor:[150, 160, 180], textColor:azul}, headStyles:{fillColor:azul, textColor:255, halign:"center"}, margin:{left:12, right:12}, rowPageBreak:"avoid"};
+  doc.setFontSize(15); doc.setFont("helvetica", "bold"); doc.setTextColor(...azul); doc.text("CADASTRO DE EVENTO", 12, 16);
+  const pend = pendencias();
+  doc.autoTable({...base, startY:21, columnStyles:{0:{fontStyle:"bold", cellWidth:42, fillColor:cinza}}, body:[
+    ["Origem do pedido", limpo(S.pessoa + " - " + S.unidade)], ["Nome do evento", limpo(S.evento)],
+    ["Data do evento", S.semData ? "PENDENTE" : dataBR(S.data)], ["Logo ou imagem", S.logo || "Não informado"]]});
+  const titulo = t => { let y = doc.lastAutoTable.finalY + 9; if (y > 262) { doc.addPage(); y = 16; } doc.setFontSize(12); doc.setFont("helvetica", "bold"); doc.text(limpo(t), 12, y); return y + 3; };
+  for (const it of S.itens) {
+    let y = titulo(it.toUpperCase());
+    doc.autoTable({...base, startY:y, head:[["Colocação", "Tamanho", "Quantidade"]], styles:{...base.styles, halign:"center"},
+      body:[...lugares().map(i => { const t = limpo(S.tam[chave(it, i)] || "").trim(); return [(i + 1) + "º lugar", t ? (/^[\d.,]+$/.test(t) ? t + " cm" : t) : (soma(it, i) ? "PENDENTE" : "-"), soma(it, i)]; }), [{content:"TOTAL", colSpan:2, styles:{fontStyle:"bold", fillColor:cinza}}, {content:total(it), styles:{fontStyle:"bold", fillColor:cinza}}]]});
+    if (!S.semLista) {
+      const todas = cats(), porVez = Math.max(1, Math.floor(12 / S.lugares));
+      for (let k = 0; k < todas.length; k += porVez) {
+        const parte = todas.slice(k, k + porVez);
+        doc.autoTable({...base, startY:doc.lastAutoTable.finalY + 5, styles:{...base.styles, halign:"center", fontSize:8, cellPadding:1.5}, columnStyles:{0:{halign:"left", cellWidth:42, fontStyle:"bold"}},
+          head:[[{content:"Modalidade", rowSpan:2, styles:{valign:"middle"}}, ...parte.map(c => ({content:limpo(c).toUpperCase(), colSpan:S.lugares}))],
+            parte.flatMap(() => lugares().map(i => (METAL[i] ? METAL[i] + "\n" : "") + (i + 1) + "º"))],
+          body:linhas().map(l => [limpo(l), ...parte.flatMap(c => lugares().map(i => valor(it, l, c, i) || "-"))])});
+      }
+      if (lugares().some(i => placa(it, i))) doc.autoTable({...base, startY:doc.lastAutoTable.finalY + 5, styles:{...base.styles, halign:"center"}, columnStyles:{0:{halign:"left", fontStyle:"bold"}},
+        head:[["", ...lugares().map(i => (i + 1) + "º")]], body:[["Somente placa de colocação", ...lugares().map(i => placa(it, i) || "-")]]});
+    }
+  }
+  if (pend.length) { const y = titulo("PENDENTE: CONFIRMAR COM O CLIENTE"); doc.autoTable({...base, startY:y, styles:{...base.styles, fillColor:[255, 246, 218]}, body:pend.map(x => [limpo(x)])}); }
+  if (S.obs.trim()) { const y = titulo("OBSERVAÇÕES"); doc.autoTable({...base, startY:y, body:[[limpo(S.obs)]]}); }
+  return doc;
+}
+const nomePDF = () => ("Pedido " + S.unidade + " " + S.evento).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").slice(0, 80) + ".pdf";
+const celular = () => /Android|iPhone|iPad/i.test(navigator.userAgent);
+function podeCompartilhar() {
+  try { return celular() && !!navigator.canShare && navigator.canShare({files:[new File(["x"], "x.pdf", {type:"application/pdf"})]}); } catch (e) { return false; }
+}
+async function enviar(modo) {
+  if (!S.logo) { erro = "Responda sobre o logo antes de enviar."; desenhar(); return; }
+  if (!window.jspdf) { erro = "O PDF não carregou. Confira a internet e abra a página de novo."; desenhar(); return; }
+  const doc = montarPDF(), nome = nomePDF();
+  const texto = `Olá! Segue o pedido do evento ${S.evento} (${S.pessoa} - ${S.unidade}).`;
+  if (modo !== "baixar" && podeCompartilhar()) {
+    try { await navigator.share({files:[new File([doc.output("blob")], nome, {type:"application/pdf"})], title:nome, text:texto}); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  doc.save(nome);
+  const aviso = texto + " Vou anexar o PDF.";
+  if (modo === "zap") window.open("https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(aviso), "_blank");
+  if (modo === "email") location.href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent("Pedido: " + S.evento) + "&body=" + encodeURIComponent(aviso);
+}
+desenhar();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
